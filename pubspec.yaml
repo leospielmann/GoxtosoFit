@@ -1,0 +1,30 @@
+name: goxtosofit
+description: Meu app de treino, do meu jeito.
+publish_to: 'none'
+version: 1.1.0+2
+
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+
+# Pacotes = codigo pronto que outras pessoas publicaram em https://pub.dev
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.0.0      # botoes, listas, cartoes... (visual do app)
+  sqflite: ^2.4.0          # banco de dados SQLite
+  path: ^1.9.0             # juntar nomes de pastas e arquivos
+  share_plus: ^13.0.0      # abrir o "Compartilhar" do Android (backup)
+  file_selector: ^1.0.3    # escolher um arquivo (restaurar backup)
+
+dev_dependencies:
+  flutter_lints: any       # dicas de codigo no VS Code
+  flutter_test:
+    sdk: flutter
+  sqflite_common_ffi: ^2.3.0  # o mesmo SQLite, pra rodar os testes no PC
+
+flutter:
+  uses-material-design: true
+  # Arquivos que vao junto dentro do app
+  assets:
+    - assets/exercicios.json
+    - assets/fotos/

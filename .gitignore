@@ -1,0 +1,16 @@
+# Gerado pelo Flutter (volta sozinho ao compilar)
+.dart_tool/
+build/
+.flutter-plugins-dependencies
+
+# Configuracao pessoal do editor
+.idea/
+.vscode/
+*.iml
+
+# Instaladores: vao em Releases, nao no codigo
+*.apk
+*.aab
+
+# Dados pessoais: backups do app
+*.db
