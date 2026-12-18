@@ -14,7 +14,8 @@ const nomesDosMeses = [
 ];
 
 /// No Dart, weekday vai de 1 (segunda) a 7 (domingo).
-String nomeDoDia(int? dia) => dia == null ? 'Sem dia fixo' : nomesDosDias[dia - 1];
+String nomeDoDia(int? dia) =>
+    dia == null ? 'Sem dia fixo' : nomesDosDias[dia - 1];
 
 /// Decide se teve melhora num exercício. É isto que dá o troféu!
 ///
@@ -97,6 +98,46 @@ String textoSerie(Serie s) => s.carga == 0
     ? '${s.repeticoes} reps'
     : '${s.repeticoes} x ${textoCarga(s.carga)} kg';
 
+// ---------------------------------------------------------------------- volume
+
+/// Volume = carga x repetições, somando todas as séries.
+/// 3 séries de 10 x 40 kg = 1200 kg. Exercício só com o peso do corpo
+/// (carga 0) não entra na conta, igual nos outros apps de treino.
+double volumeDasSeries(Iterable<Serie> series) =>
+    series.fold(0, (soma, s) => soma + s.carga * s.repeticoes);
+
+/// "850 kg", "4.320 kg" ou "12.450 kg" (com o ponto dos milhares).
+String textoVolume(double kg) => '${_milhares(kg.round())} kg';
+
+/// Versão curta pros gráficos: "850", "4,3 mil", "12 mil".
+String textoVolumeCurto(double kg) {
+  if (kg < 1000) return '${kg.round()}';
+  final mil = kg / 1000;
+  return '${mil >= 10 ? mil.round() : textoNumero(mil)} mil';
+}
+
+/// Compara com a vez anterior: "+320 kg (+8%) a mais que a última vez".
+/// Devolve null se não tem com o que comparar.
+String? textoComparacaoVolume(double antes, double agora) {
+  if (antes <= 0) return null;
+  final diferenca = agora - antes;
+  if (diferenca.round() == 0) return 'Mesmo volume da última vez';
+  final porcento = (diferenca / antes * 100).round().abs();
+  final sinal = diferenca > 0 ? '+' : '-';
+  return '$sinal${textoVolume(diferenca.abs())} ($sinal$porcento%) '
+      '${diferenca > 0 ? 'a mais' : 'a menos'} que a última vez';
+}
+
+String _milhares(int n) {
+  final texto = n.abs().toString();
+  final resultado = StringBuffer(n < 0 ? '-' : '');
+  for (var i = 0; i < texto.length; i++) {
+    if (i > 0 && (texto.length - i) % 3 == 0) resultado.write('.');
+    resultado.write(texto[i]);
+  }
+  return resultado.toString();
+}
+
 /// Guardamos as datas no banco como texto "2026-12-31",
 /// porque nesse formato a ordem alfabética é igual à ordem do tempo.
 String dataParaTexto(DateTime d) =>
@@ -105,8 +146,7 @@ String dataParaTexto(DateTime d) =>
 /// "2026-12-31" vira "31/12/2026".
 String dataBonita(String data) => data.split('-').reversed.join('/');
 
-String textoTempo(int segundos) =>
-    '${segundos ~/ 60}:${_dois(segundos % 60)}';
+String textoTempo(int segundos) => '${segundos ~/ 60}:${_dois(segundos % 60)}';
 
 String _dois(int n) => n.toString().padLeft(2, '0');
 
@@ -179,7 +219,8 @@ DateTime? lerData(String texto) {
 }
 
 int calcularIdade(DateTime nascimento, DateTime hoje) {
-  final jaFez = hoje.month > nascimento.month ||
+  final jaFez =
+      hoje.month > nascimento.month ||
       (hoje.month == nascimento.month && hoje.day >= nascimento.day);
   return hoje.year - nascimento.year - (jaFez ? 0 : 1);
 }
@@ -235,7 +276,8 @@ String textoFaixa(AvaliacaoPeso a) {
         'então o app não calcula quanto perder. Um médico ou nutricionista '
         'consegue te dizer.';
   }
-  final faixa = 'Faixa adequada pra tua altura: '
+  final faixa =
+      'Faixa adequada pra tua altura: '
       '${textoNumero(minimo)} a ${textoNumero(maximo)} kg.';
   final passou = a.peso - maximo;
   final falta = minimo - a.peso;

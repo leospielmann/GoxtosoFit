@@ -51,6 +51,10 @@ void main() {
         s2.id, supino.id, Serie(numero: 1, repeticoes: 8, carga: 42.5));
     final trofeus = (await banco.concluirSessao(s2.id)).conquistas;
     expect(trofeus.single.melhora.depois, 42.5);
+    expect(fim1.volume, 400); // 10 x 40
+    expect(fim1.volumeAnterior, isNull); // primeira vez nessa ficha
+    expect(await banco.volumeDaSessao(s2.id), 340); // 8 x 42,5
+    expect(await banco.volumeDoTreinoAnterior(s2.id), 400);
 
     // Calendário
     final dias = await banco.diasTreinados(DateTime(2020), DateTime(2100));
@@ -73,7 +77,11 @@ void main() {
     expect(evolucao.unidade, 'kg');
     expect(evolucao.pontos.single.valor, 42.5);
     expect((await banco.exerciciosFeitos()).single.id, supino.id);
-    expect((await banco.resumoDoMes(DateTime(2020), DateTime(2100))).treinos, 2);
+    final resumo = await banco.resumoDoMes(DateTime(2020), DateTime(2100));
+    expect(resumo.treinos, 2);
+    expect(resumo.volume, 740);
+    expect(await banco.volumePorDia(DateTime(2020), DateTime(2100)),
+        {s2.data: 740});
 
     // Backup: guarda, apaga tudo e traz de volta
     final copia = await File(await banco.gerarBackup()).readAsBytes();

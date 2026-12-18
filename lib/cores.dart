@@ -37,6 +37,45 @@ final temaDoApp = ThemeData(
     style: FilledButton.styleFrom(
       backgroundColor: corPrincipal,
       foregroundColor: corTexto,
+      minimumSize: const Size(0, 48),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
   ),
+  // Cartões mais arredondados e sem sombra dura.
+  cardTheme: CardThemeData(
+    elevation: 0,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+  ),
+  inputDecorationTheme: InputDecorationTheme(
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+  ),
+  // Aviso do rodapé flutuando, com cantos redondos.
+  snackBarTheme: SnackBarThemeData(
+    behavior: SnackBarBehavior.floating,
+    backgroundColor: corCartao,
+    contentTextStyle: const TextStyle(color: corTexto),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+  ),
+  dialogTheme: DialogThemeData(
+    backgroundColor: corCartao,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+  ),
+  navigationBarTheme: const NavigationBarThemeData(
+    backgroundColor: corCartao,
+    indicatorColor: corPrincipal,
+  ),
+  // Troca de tela: a nova entra deslizando e aparecendo, sem "pulo seco".
+  pageTransitionsTheme: const PageTransitionsTheme(
+    builders: {
+      TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+    },
+  ),
+);
+
+/// Gradiente usado nos cartões de destaque (treino de hoje, resumo).
+const gradienteDestaque = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0xFF2563EB), Color(0xFF1E3A8A)],
 );

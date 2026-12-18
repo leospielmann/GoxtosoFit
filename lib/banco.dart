@@ -162,7 +162,10 @@ class Banco {
   // ---------------------------------------------------------------- exercícios
 
   /// "supino halteres" acha tudo que tem as duas palavras, em qualquer ordem.
-  Future<List<Exercicio>> buscarExercicios(String texto, String? musculo) async {
+  Future<List<Exercicio>> buscarExercicios(
+    String texto,
+    String? musculo,
+  ) async {
     final condicoes = <String>[];
     final valores = <Object?>[];
     final palavras = normalizar(texto).split(' ');
@@ -182,15 +185,17 @@ class Banco {
       whereArgs: valores.isEmpty ? null : valores,
       // Os de força primeiro, e na frente os que têm a palavra no começo do
       // nome. (normalizar só deixa letras e números, por isso é seguro aqui.)
-      orderBy: "categoria <> 'Força', instr(busca, '$primeira'), "
+      orderBy:
+          "categoria <> 'Força', instr(busca, '$primeira'), "
           'length(nome), nome',
     );
     return linhas.map(Exercicio.doBanco).toList();
   }
 
   Future<List<String>> musculos() async {
-    final linhas = await (await _db)
-        .rawQuery('SELECT DISTINCT musculo FROM exercicios ORDER BY musculo');
+    final linhas = await (await _db).rawQuery(
+      'SELECT DISTINCT musculo FROM exercicios ORDER BY musculo',
+    );
     return linhas.map((l) => l['musculo'] as String).toList();
   }
 
@@ -204,7 +209,11 @@ class Banco {
       'categoria': 'Força',
       'instrucoes': '',
     });
-    final linhas = await db.query('exercicios', where: 'id = ?', whereArgs: [id]);
+    final linhas = await db.query(
+      'exercicios',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
     return Exercicio.doBanco(linhas.first);
   }
 
@@ -225,49 +234,64 @@ class Banco {
       (await _db).insert('treinos', {'nome': nome, 'dia_semana': dia});
 
   Future<void> atualizarTreino(int id, String nome, int? dia) async {
-    await (await _db).update('treinos', {'nome': nome, 'dia_semana': dia},
-        where: 'id = ?', whereArgs: [id]);
+    await (await _db).update(
+      'treinos',
+      {'nome': nome, 'dia_semana': dia},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   /// Apaga a ficha. O histórico do que tu já treinou continua guardado.
   Future<void> apagarTreino(int id) async {
     await (await _db).transaction((t) async {
-      await t.delete('sessoes',
-          where: 'treino_id = ? AND concluida = 0', whereArgs: [id]);
+      await t.delete(
+        'sessoes',
+        where: 'treino_id = ? AND concluida = 0',
+        whereArgs: [id],
+      );
       await t.delete('treinos', where: 'id = ?', whereArgs: [id]);
     });
   }
 
   Future<List<ItemTreino>> itensDoTreino(int treinoId) async {
-    final linhas = await (await _db).rawQuery('''
+    final linhas = await (await _db).rawQuery(
+      '''
       SELECT e.*, te.id AS item_id, te.series, te.repeticoes, te.descanso
       FROM treino_exercicios te
       JOIN exercicios e ON e.id = te.exercicio_id
       WHERE te.treino_id = ?
       ORDER BY te.ordem, te.id
-    ''', [treinoId]);
+    ''',
+      [treinoId],
+    );
     return linhas
-        .map((l) => ItemTreino(
-              id: l['item_id'] as int,
-              exercicio: Exercicio.doBanco(l),
-              series: l['series'] as int,
-              repeticoes: l['repeticoes'] as int,
-              descanso: l['descanso'] as int,
-            ))
+        .map(
+          (l) => ItemTreino(
+            id: l['item_id'] as int,
+            exercicio: Exercicio.doBanco(l),
+            series: l['series'] as int,
+            repeticoes: l['repeticoes'] as int,
+            descanso: l['descanso'] as int,
+          ),
+        )
         .toList();
   }
 
   /// Devolve false se o exercício já estava na ficha.
   Future<bool> adicionarAoTreino(int treinoId, int exercicioId) async {
     final db = await _db;
-    final jaTem = await db.query('treino_exercicios',
-        where: 'treino_id = ? AND exercicio_id = ?',
-        whereArgs: [treinoId, exercicioId]);
+    final jaTem = await db.query(
+      'treino_exercicios',
+      where: 'treino_id = ? AND exercicio_id = ?',
+      whereArgs: [treinoId, exercicioId],
+    );
     if (jaTem.isNotEmpty) return false;
 
     final ultima = await db.rawQuery(
-        'SELECT COALESCE(MAX(ordem), 0) AS m FROM treino_exercicios WHERE treino_id = ?',
-        [treinoId]);
+      'SELECT COALESCE(MAX(ordem), 0) AS m FROM treino_exercicios WHERE treino_id = ?',
+      [treinoId],
+    );
     await db.insert('treino_exercicios', {
       'treino_id': treinoId,
       'exercicio_id': exercicioId,
@@ -280,7 +304,11 @@ class Banco {
   }
 
   Future<void> atualizarItem(
-      int itemId, int series, int repeticoes, int descanso) async {
+    int itemId,
+    int series,
+    int repeticoes,
+    int descanso,
+  ) async {
     await (await _db).update(
       'treino_exercicios',
       {'series': series, 'repeticoes': repeticoes, 'descanso': descanso},
@@ -290,15 +318,22 @@ class Banco {
   }
 
   Future<void> removerItem(int itemId) async {
-    await (await _db)
-        .delete('treino_exercicios', where: 'id = ?', whereArgs: [itemId]);
+    await (await _db).delete(
+      'treino_exercicios',
+      where: 'id = ?',
+      whereArgs: [itemId],
+    );
   }
 
   Future<void> salvarOrdem(List<ItemTreino> itens) async {
     final lote = (await _db).batch();
     for (var i = 0; i < itens.length; i++) {
-      lote.update('treino_exercicios', {'ordem': i},
-          where: 'id = ?', whereArgs: [itens[i].id]);
+      lote.update(
+        'treino_exercicios',
+        {'ordem': i},
+        where: 'id = ?',
+        whereArgs: [itens[i].id],
+      );
     }
     await lote.commit(noResult: true);
   }
@@ -307,8 +342,12 @@ class Banco {
 
   /// Treino começado e ainda não concluído (se o app fechou no meio, por ex.).
   Future<Sessao?> sessaoAberta() async {
-    final linhas = await (await _db)
-        .query('sessoes', where: 'concluida = 0', orderBy: 'id DESC', limit: 1);
+    final linhas = await (await _db).query(
+      'sessoes',
+      where: 'concluida = 0',
+      orderBy: 'id DESC',
+      limit: 1,
+    );
     return linhas.isEmpty ? null : Sessao.doBanco(linhas.first);
   }
 
@@ -330,34 +369,37 @@ class Banco {
 
   /// Cada série é salva na hora em que tu marca, então nada se perde.
   Future<void> salvarSerie(int sessaoId, int exercicioId, Serie s) async {
-    await (await _db).insert(
-      'series_feitas',
-      {
-        'sessao_id': sessaoId,
-        'exercicio_id': exercicioId,
-        'numero': s.numero,
-        'repeticoes': s.repeticoes,
-        'carga': s.carga,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await (await _db).insert('series_feitas', {
+      'sessao_id': sessaoId,
+      'exercicio_id': exercicioId,
+      'numero': s.numero,
+      'repeticoes': s.repeticoes,
+      'carga': s.carga,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> removerSerie(int sessaoId, int exercicioId, int numero) async {
-    await (await _db).delete('series_feitas',
-        where: 'sessao_id = ? AND exercicio_id = ? AND numero = ?',
-        whereArgs: [sessaoId, exercicioId, numero]);
+    await (await _db).delete(
+      'series_feitas',
+      where: 'sessao_id = ? AND exercicio_id = ? AND numero = ?',
+      whereArgs: [sessaoId, exercicioId, numero],
+    );
   }
 
   Future<List<Serie>> seriesDaSessao(int sessaoId, int exercicioId) async =>
       _seriesDaSessao(await _db, sessaoId, exercicioId);
 
   Future<List<Serie>> _seriesDaSessao(
-      DatabaseExecutor db, int sessaoId, int exercicioId) async {
-    final linhas = await db.query('series_feitas',
-        where: 'sessao_id = ? AND exercicio_id = ?',
-        whereArgs: [sessaoId, exercicioId],
-        orderBy: 'numero');
+    DatabaseExecutor db,
+    int sessaoId,
+    int exercicioId,
+  ) async {
+    final linhas = await db.query(
+      'series_feitas',
+      where: 'sessao_id = ? AND exercicio_id = ?',
+      whereArgs: [sessaoId, exercicioId],
+      orderBy: 'numero',
+    );
     return linhas.map(Serie.doBanco).toList();
   }
 
@@ -366,18 +408,24 @@ class Banco {
       _seriesAnteriores(await _db, exercicioId);
 
   Future<List<Serie>> _seriesAnteriores(
-      DatabaseExecutor db, int exercicioId) async {
-    final linhas = await db.rawQuery('''
+    DatabaseExecutor db,
+    int exercicioId,
+  ) async {
+    final linhas = await db.rawQuery(
+      '''
       SELECT sf.* FROM series_feitas sf
       JOIN sessoes s ON s.id = sf.sessao_id
       WHERE sf.exercicio_id = ? AND s.concluida = 1
-    ''', [exercicioId]);
+    ''',
+      [exercicioId],
+    );
     return linhas.map(Serie.doBanco).toList();
   }
 
   /// As séries da última vez, pra já deixar a carga preenchida.
   Future<List<Serie>> ultimaVez(int exercicioId) async {
-    final linhas = await (await _db).rawQuery('''
+    final linhas = await (await _db).rawQuery(
+      '''
       SELECT * FROM series_feitas
       WHERE exercicio_id = ? AND sessao_id = (
         SELECT s.id FROM sessoes s
@@ -386,20 +434,30 @@ class Banco {
         ORDER BY s.data DESC, s.id DESC LIMIT 1
       )
       ORDER BY numero
-    ''', [exercicioId, exercicioId]);
+    ''',
+      [exercicioId, exercicioId],
+    );
     return linhas.map(Serie.doBanco).toList();
   }
 
   /// Conclui o treino: distribui os troféus, guarda quanto tempo durou e
   /// marca o dia no calendário.
   /// transaction = ou grava tudo, ou não grava nada.
-  Future<({List<Conquista> conquistas, int? duracao})> concluirSessao(
-      int sessaoId) async {
+  Future<
+    ({
+      List<Conquista> conquistas,
+      int? duracao,
+      double volume,
+      double? volumeAnterior,
+    })
+  >
+  concluirSessao(int sessaoId) async {
     int? duracao;
     await (await _db).transaction((t) async {
       final exercicios = await t.rawQuery(
-          'SELECT DISTINCT exercicio_id FROM series_feitas WHERE sessao_id = ?',
-          [sessaoId]);
+        'SELECT DISTINCT exercicio_id FROM series_feitas WHERE sessao_id = ?',
+        [sessaoId],
+      );
       for (final linha in exercicios) {
         final exercicioId = linha['exercicio_id'] as int;
         final melhora = avaliarMelhora(
@@ -416,55 +474,126 @@ class Banco {
           'carga': melhora.carga,
         });
       }
-      final linhas = await t
-          .query('sessoes', where: 'id = ?', whereArgs: [sessaoId]);
+      final linhas = await t.query(
+        'sessoes',
+        where: 'id = ?',
+        whereArgs: [sessaoId],
+      );
       final sessao = Sessao.doBanco(linhas.first);
       duracao = duracaoDoTreino(sessao.inicio, DateTime.now());
-      await t.update('sessoes', {'concluida': 1, 'duracao': duracao},
-          where: 'id = ?', whereArgs: [sessaoId]);
+      await t.update(
+        'sessoes',
+        {'concluida': 1, 'duracao': duracao},
+        where: 'id = ?',
+        whereArgs: [sessaoId],
+      );
     });
     final conquistas = await conquistasDaSessao(sessaoId);
-    return (conquistas: conquistas, duracao: duracao);
+    return (
+      conquistas: conquistas,
+      duracao: duracao,
+      volume: await volumeDaSessao(sessaoId),
+      volumeAnterior: await volumeDoTreinoAnterior(sessaoId),
+    );
+  }
+
+  // -------------------------------------------------------------------- volume
+
+  /// Soma de carga x repetições de todas as séries do treino.
+  Future<double> volumeDaSessao(int sessaoId) async {
+    final linhas = await (await _db).rawQuery(
+      '''
+      SELECT COALESCE(SUM(carga * repeticoes), 0) AS volume
+      FROM series_feitas WHERE sessao_id = ?
+    ''',
+      [sessaoId],
+    );
+    return (linhas.first['volume'] as num).toDouble();
+  }
+
+  /// Volume da última vez que tu fez esta mesma ficha, pra comparar.
+  /// null = primeira vez (ou a ficha foi apagada).
+  Future<double?> volumeDoTreinoAnterior(int sessaoId) async {
+    final linhas = await (await _db).rawQuery(
+      '''
+      SELECT (SELECT COALESCE(SUM(sf.carga * sf.repeticoes), 0)
+              FROM series_feitas sf WHERE sf.sessao_id = a.id) AS volume
+      FROM sessoes atual
+      JOIN sessoes a ON a.treino_id = atual.treino_id AND a.id <> atual.id
+      WHERE atual.id = ? AND a.concluida = 1
+        AND (a.data < atual.data OR (a.data = atual.data AND a.id < atual.id))
+      ORDER BY a.data DESC, a.id DESC LIMIT 1
+    ''',
+      [sessaoId],
+    );
+    return linhas.isEmpty ? null : (linhas.first['volume'] as num).toDouble();
+  }
+
+  /// Volume de cada dia treinado entre duas datas (data -> kg).
+  Future<Map<String, double>> volumePorDia(DateTime de, DateTime ate) async {
+    final linhas = await (await _db).rawQuery(
+      '''
+      SELECT s.data, COALESCE(SUM(sf.carga * sf.repeticoes), 0) AS volume
+      FROM sessoes s LEFT JOIN series_feitas sf ON sf.sessao_id = s.id
+      WHERE s.concluida = 1 AND s.data BETWEEN ? AND ?
+      GROUP BY s.data
+    ''',
+      [dataParaTexto(de), dataParaTexto(ate)],
+    );
+    return {
+      for (final l in linhas)
+        l['data'] as String: (l['volume'] as num).toDouble(),
+    };
   }
 
   // ----------------------------------------------------- calendário e histórico
 
   Future<List<Conquista>> conquistasDaSessao(int sessaoId) async {
-    final linhas = await (await _db).rawQuery('''
+    final linhas = await (await _db).rawQuery(
+      '''
       SELECT c.*, e.nome FROM conquistas c
       JOIN exercicios e ON e.id = c.exercicio_id
       WHERE c.sessao_id = ? ORDER BY c.id
-    ''', [sessaoId]);
+    ''',
+      [sessaoId],
+    );
     return linhas
-        .map((l) => Conquista(
-              exercicioId: l['exercicio_id'] as int,
-              nomeExercicio: l['nome'] as String,
-              melhora: Melhora(
-                tipo: l['tipo'] as String,
-                antes: (l['antes'] as num).toDouble(),
-                depois: (l['depois'] as num).toDouble(),
-                carga: (l['carga'] as num).toDouble(),
-              ),
-            ))
+        .map(
+          (l) => Conquista(
+            exercicioId: l['exercicio_id'] as int,
+            nomeExercicio: l['nome'] as String,
+            melhora: Melhora(
+              tipo: l['tipo'] as String,
+              antes: (l['antes'] as num).toDouble(),
+              depois: (l['depois'] as num).toDouble(),
+              carga: (l['carga'] as num).toDouble(),
+            ),
+          ),
+        )
         .toList();
   }
 
   /// Dias treinados entre duas datas. O valor diz quantos troféus teve no dia.
   Future<Map<String, int>> diasTreinados(DateTime de, DateTime ate) async {
-    final linhas = await (await _db).rawQuery('''
+    final linhas = await (await _db).rawQuery(
+      '''
       SELECT s.data, COUNT(c.id) AS trofeus
       FROM sessoes s LEFT JOIN conquistas c ON c.sessao_id = s.id
       WHERE s.concluida = 1 AND s.data BETWEEN ? AND ?
       GROUP BY s.data
-    ''', [dataParaTexto(de), dataParaTexto(ate)]);
-    return {
-      for (final l in linhas) l['data'] as String: l['trofeus'] as int,
-    };
+    ''',
+      [dataParaTexto(de), dataParaTexto(ate)],
+    );
+    return {for (final l in linhas) l['data'] as String: l['trofeus'] as int};
   }
 
   Future<List<Sessao>> sessoesDoDia(String data) async {
-    final linhas = await (await _db).query('sessoes',
-        where: 'concluida = 1 AND data = ?', whereArgs: [data], orderBy: 'id');
+    final linhas = await (await _db).query(
+      'sessoes',
+      where: 'concluida = 1 AND data = ?',
+      whereArgs: [data],
+      orderBy: 'id',
+    );
     return linhas.map(Sessao.doBanco).toList();
   }
 
@@ -476,7 +605,8 @@ class Banco {
       _feitos('s.concluida = 1 AND e.id = ?', exercicioId);
 
   Future<List<ExercicioFeito>> _feitos(String filtro, int valor) async {
-    final linhas = await (await _db).rawQuery('''
+    final linhas = await (await _db).rawQuery(
+      '''
       SELECT sf.*, s.data, e.nome
       FROM series_feitas sf
       JOIN sessoes s ON s.id = sf.sessao_id
@@ -486,7 +616,9 @@ class Banco {
         (SELECT MIN(x.id) FROM series_feitas x
          WHERE x.sessao_id = sf.sessao_id AND x.exercicio_id = sf.exercicio_id),
         sf.numero
-    ''', [valor]);
+    ''',
+      [valor],
+    );
 
     // Junta as séries do mesmo exercício no mesmo treino.
     final grupos = <String, ExercicioFeito>{};
@@ -520,16 +652,12 @@ class Banco {
   }
 
   Future<void> salvarPerfil(Perfil perfil) async {
-    await (await _db).insert(
-      'perfil',
-      {
-        'id': 1, // só existe um perfil: o teu
-        'nascimento': dataParaTexto(perfil.nascimento),
-        'altura': perfil.altura,
-        'peso_meta': perfil.pesoMeta,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await (await _db).insert('perfil', {
+      'id': 1, // só existe um perfil: o teu
+      'nascimento': dataParaTexto(perfil.nascimento),
+      'altura': perfil.altura,
+      'peso_meta': perfil.pesoMeta,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<List<Medida>> medidas() async {
@@ -539,11 +667,11 @@ class Banco {
 
   /// Um registro por dia: salvar de novo no mesmo dia corrige o anterior.
   Future<void> salvarMedida(Medida m) async {
-    await (await _db).insert(
-      'medidas',
-      {'data': m.data, 'peso': m.peso, ...m.corpo},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await (await _db).insert('medidas', {
+      'data': m.data,
+      'peso': m.peso,
+      ...m.corpo,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// Muda só o peso de hoje e mantém as outras medidas do dia.
@@ -577,31 +705,41 @@ class Banco {
 
   /// A maior carga de cada dia. Sem carga nenhuma, usa as repetições.
   Future<Evolucao> evolucao(int exercicioId, DateTime de, DateTime ate) async {
-    final linhas = await (await _db).rawQuery('''
+    final linhas = await (await _db).rawQuery(
+      '''
       SELECT s.data, MAX(sf.carga) AS carga, MAX(sf.repeticoes) AS reps
       FROM series_feitas sf JOIN sessoes s ON s.id = sf.sessao_id
       WHERE s.concluida = 1 AND sf.exercicio_id = ? AND s.data BETWEEN ? AND ?
       GROUP BY s.data ORDER BY s.data
-    ''', [exercicioId, dataParaTexto(de), dataParaTexto(ate)]);
+    ''',
+      [exercicioId, dataParaTexto(de), dataParaTexto(ate)],
+    );
     final temCarga = linhas.any((l) => (l['carga'] as num) > 0);
     return Evolucao(
       unidade: temCarga ? 'kg' : 'reps',
       pontos: [
         for (final l in linhas)
-          PontoGrafico(DateTime.parse(l['data'] as String),
-              (l[temCarga ? 'carga' : 'reps'] as num).toDouble()),
+          PontoGrafico(
+            DateTime.parse(l['data'] as String),
+            (l[temCarga ? 'carga' : 'reps'] as num).toDouble(),
+          ),
       ],
     );
   }
 
   Future<ResumoMes> resumoDoMes(DateTime de, DateTime ate) async {
-    final linhas = await (await _db).rawQuery('''
+    final linhas = await (await _db).rawQuery(
+      '''
       SELECT COUNT(*) AS treinos, COALESCE(SUM(duracao), 0) AS segundos
       FROM sessoes WHERE concluida = 1 AND data BETWEEN ? AND ?
-    ''', [dataParaTexto(de), dataParaTexto(ate)]);
+    ''',
+      [dataParaTexto(de), dataParaTexto(ate)],
+    );
+    final volume = await volumePorDia(de, ate);
     return ResumoMes(
       treinos: linhas.first['treinos'] as int,
       segundos: linhas.first['segundos'] as int,
+      volume: volume.values.fold(0, (soma, kg) => soma + kg),
     );
   }
 
@@ -610,8 +748,10 @@ class Banco {
   /// Faz uma cópia do arquivo do banco e devolve onde ela está.
   Future<String> gerarBackup() async {
     await _fechar(); // fecha antes, pra copiar o arquivo inteiro
-    final destino = p.join(Directory.systemTemp.path,
-        'goxtosofit-backup-${dataParaTexto(DateTime.now())}.db');
+    final destino = p.join(
+      Directory.systemTemp.path,
+      'goxtosofit-backup-${dataParaTexto(DateTime.now())}.db',
+    );
     await File(await _caminho()).copy(destino);
     return destino;
   }

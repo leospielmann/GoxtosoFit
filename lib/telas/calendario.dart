@@ -16,6 +16,9 @@ class _TreinoFeito {
   final Sessao sessao;
   final List<ExercicioFeito> exercicios;
   final List<Conquista> conquistas;
+
+  double get volume =>
+      volumeDasSeries([for (final e in exercicios) ...e.series]);
 }
 
 class TelaCalendario extends StatefulWidget {
@@ -28,6 +31,7 @@ class TelaCalendario extends StatefulWidget {
 class _TelaCalendarioState extends State<TelaCalendario> {
   late DateTime _mes; // sempre o dia 1 do mês mostrado
   late String _selecionado;
+  int _direcao = 1; // 1 = foi pro mês seguinte, -1 = voltou
   Map<String, int> _dias = {}; // data -> quantos troféus
   List<_TreinoFeito> _feitos = [];
 
@@ -53,17 +57,20 @@ class _TelaCalendarioState extends State<TelaCalendario> {
     final data = _selecionado;
     final feitos = <_TreinoFeito>[];
     for (final sessao in await Banco.instancia.sessoesDoDia(data)) {
-      feitos.add(_TreinoFeito(
-        sessao,
-        await Banco.instancia.feitosNaSessao(sessao.id),
-        await Banco.instancia.conquistasDaSessao(sessao.id),
-      ));
+      feitos.add(
+        _TreinoFeito(
+          sessao,
+          await Banco.instancia.feitosNaSessao(sessao.id),
+          await Banco.instancia.conquistasDaSessao(sessao.id),
+        ),
+      );
     }
     if (mounted && data == _selecionado) setState(() => _feitos = feitos);
   }
 
   void _mudarMes(int quanto) {
     setState(() {
+      _direcao = quanto;
       _mes = DateTime(_mes.year, _mes.month + quanto);
       _dias = {};
     });
@@ -82,7 +89,8 @@ class _TelaCalendarioState extends State<TelaCalendario> {
     final certeza = await confirmar(
       context,
       titulo: 'Apagar do histórico',
-      texto: 'O treino "${sessao.nomeTreino}" de ${dataBonita(sessao.data)} '
+      texto:
+          'O treino "${sessao.nomeTreino}" de ${dataBonita(sessao.data)} '
           'e os troféus dele vão ser apagados.',
       botao: 'Apagar',
     );
@@ -103,9 +111,10 @@ class _TelaCalendarioState extends State<TelaCalendario> {
           Row(
             children: [
               IconButton(
-                  tooltip: 'Mês anterior',
-                  onPressed: () => _mudarMes(-1),
-                  icon: const Icon(Icons.chevron_left)),
+                tooltip: 'Mês anterior',
+                onPressed: () => _mudarMes(-1),
+                icon: const Icon(Icons.chevron_left),
+              ),
               Expanded(
                 child: Text(
                   '${nomesDosMeses[_mes.month - 1]} ${_mes.year}',
@@ -114,26 +123,59 @@ class _TelaCalendarioState extends State<TelaCalendario> {
                 ),
               ),
               IconButton(
-                  tooltip: 'Próximo mês',
-                  onPressed: () => _mudarMes(1),
-                  icon: const Icon(Icons.chevron_right)),
+                tooltip: 'Próximo mês',
+                onPressed: () => _mudarMes(1),
+                icon: const Icon(Icons.chevron_right),
+              ),
             ],
           ),
           const SizedBox(height: 8),
-          _grade(),
+          // O mês novo entra deslizando do lado certo.
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            switchInCurve: Curves.easeOutCubic,
+            transitionBuilder: (grade, animacao) {
+              final entrando = grade.key == ValueKey(_mes);
+              final lado = (entrando ? _direcao : -_direcao) * 0.15;
+              return FadeTransition(
+                opacity: animacao,
+                child: SlideTransition(
+                  position: Tween(
+                    begin: Offset(lado, 0),
+                    end: Offset.zero,
+                  ).animate(animacao),
+                  child: grade,
+                ),
+              );
+            },
+            layoutBuilder: (atual, anteriores) => Stack(
+              alignment: Alignment.topCenter,
+              children: [...anteriores, ?atual],
+            ),
+            child: KeyedSubtree(key: ValueKey(_mes), child: _grade()),
+          ),
           const SizedBox(height: 8),
-          Text(total == 1
-              ? '1 dia treinado no mês'
-              : '$total dias treinados no mês'),
+          Text(
+            total == 1
+                ? '1 dia treinado no mês'
+                : '$total dias treinados no mês',
+          ),
           const Divider(height: 32),
-          Text(dataBonita(_selecionado),
-              style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            dataBonita(_selecionado),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           if (_feitos.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text('Nenhum treino nesse dia.'),
             ),
-          for (final feito in _feitos) _cartao(feito),
+          for (var i = 0; i < _feitos.length; i++)
+            Entrada(
+              key: ValueKey(_feitos[i].sessao.id),
+              ordem: i,
+              child: _cartao(_feitos[i]),
+            ),
         ],
       ),
     );
@@ -167,29 +209,39 @@ class _TelaCalendarioState extends State<TelaCalendario> {
 
     return Padding(
       padding: const EdgeInsets.all(3),
-      child: Material(
-        color: treinou ? cores.primaryContainer : Colors.transparent,
-        shape: CircleBorder(
-          side: data == _selecionado
-              ? BorderSide(color: cores.onSurface, width: 2)
-              : BorderSide.none,
+      // AnimatedContainer faz a bolinha mudar de cor e de borda suave.
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: treinou ? cores.primaryContainer : Colors.transparent,
+          border: Border.all(
+            color: data == _selecionado ? cores.onSurface : Colors.transparent,
+            width: 2,
+          ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _escolherDia(data),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Text('$dia',
+        child: Material(
+          type: MaterialType.transparency, // deixa o toque "ondular" por cima
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => _escolherDia(data),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Text(
+                  '$dia',
                   style: TextStyle(
-                      color: treinou ? cores.onPrimaryContainer : cores.onSurface)),
-              if (trofeus != null && trofeus > 0)
-                const Positioned(
-                  bottom: 2,
-                  child: Icon(Icons.emoji_events,
-                      size: 12, color: corTexto),
+                    color: treinou ? cores.onPrimaryContainer : cores.onSurface,
+                  ),
                 ),
-            ],
+                if (trofeus != null && trofeus > 0)
+                  const Positioned(
+                    bottom: 2,
+                    child: Icon(Icons.emoji_events, size: 12, color: corTexto),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -210,10 +262,18 @@ class _TelaCalendarioState extends State<TelaCalendario> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(feito.sessao.nomeTreino,
-                          style: Theme.of(context).textTheme.titleMedium),
-                      if (feito.sessao.duracao != null)
-                        Text('Durou ${textoDuracao(feito.sessao.duracao!)}'),
+                      Text(
+                        feito.sessao.nomeTreino,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Text(
+                        [
+                          if (feito.sessao.duracao != null)
+                            'Durou ${textoDuracao(feito.sessao.duracao!)}',
+                          if (feito.volume > 0)
+                            '${textoVolume(feito.volume)} de volume',
+                        ].join(' · '),
+                      ),
                     ],
                   ),
                 ),
@@ -230,6 +290,12 @@ class _TelaCalendarioState extends State<TelaCalendario> {
                 contentPadding: EdgeInsets.zero,
                 title: Text(exercicio.nome),
                 subtitle: Text(exercicio.series.map(textoSerie).join('   ')),
+                trailing: volumeDasSeries(exercicio.series) == 0
+                    ? null
+                    : Text(
+                        textoVolume(volumeDasSeries(exercicio.series)),
+                        style: const TextStyle(color: corTextoFraco),
+                      ),
               ),
           ],
         ),

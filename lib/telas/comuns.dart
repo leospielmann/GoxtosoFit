@@ -57,7 +57,9 @@ class _CronometroState extends State<Cronometro> {
   void initState() {
     super.initState();
     _relogio = Timer.periodic(
-        const Duration(seconds: 1), (relogio) => setState(() {}));
+      const Duration(seconds: 1),
+      (relogio) => setState(() {}),
+    );
   }
 
   @override
@@ -111,6 +113,140 @@ String textoMelhora(Melhora m) {
   }
   final carga = m.carga == 0 ? '' : ' com ${textoCarga(m.carga)} kg';
   return 'Repetições$carga: ${m.antes.toInt()} → ${m.depois.toInt()}';
+}
+
+// ------------------------------------------------------------------ animações
+
+/// Faz o que estiver dentro aparecer suave: surge do nada e sobe um pouquinho.
+/// [ordem] dá um atraso pequeno pra cada item, então uma lista vai
+/// aparecendo um item depois do outro, tipo cascata.
+class Entrada extends StatefulWidget {
+  const Entrada({super.key, required this.child, this.ordem = 0});
+
+  final Widget child;
+  final int ordem;
+
+  @override
+  State<Entrada> createState() => _EntradaState();
+}
+
+class _EntradaState extends State<Entrada> with SingleTickerProviderStateMixin {
+  static const _atraso = 60; // milissegundos entre um item e outro
+  static const _duracao = 380;
+
+  late final AnimationController _controle;
+  late final Animation<double> _curva;
+
+  @override
+  void initState() {
+    super.initState();
+    // O atraso vira parte da animação (Interval), assim não precisa de Timer.
+    final atraso = (widget.ordem.clamp(0, 8)) * _atraso;
+    final total = atraso + _duracao;
+    _controle = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: total),
+    )..forward();
+    _curva = CurvedAnimation(
+      parent: _controle,
+      curve: Interval(atraso / total, 1, curve: Curves.easeOutCubic),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _curva,
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(0, 0.08),
+          end: Offset.zero,
+        ).animate(_curva),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Número que "corre" do valor antigo até o novo, tipo placar.
+class NumeroAnimado extends StatelessWidget {
+  const NumeroAnimado({
+    super.key,
+    required this.valor,
+    required this.formatar,
+    this.estilo,
+  });
+
+  final double valor;
+  final String Function(double) formatar;
+  final TextStyle? estilo;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: valor),
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
+      builder: (contexto, atual, _) => Text(
+        formatar(atual),
+        style: (estilo ?? const TextStyle()).copyWith(
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+}
+
+/// Um número grande com o nome embaixo: "4.320 kg / Volume".
+class Estatistica extends StatelessWidget {
+  const Estatistica({
+    super.key,
+    required this.icone,
+    required this.nome,
+    required this.valor,
+  });
+
+  final IconData icone;
+  final String nome;
+  final Widget valor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icone, size: 14, color: corTextoFraco),
+              const SizedBox(width: 4),
+              Text(
+                nome,
+                style: const TextStyle(color: corTextoFraco, fontSize: 12),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: corTexto,
+              ),
+              child: valor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Mensagem rápida no rodapé.

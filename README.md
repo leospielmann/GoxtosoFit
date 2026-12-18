@@ -13,6 +13,7 @@ As telas acima usam dados de exemplo.
 - **Treinos sem limite**, cada um ligado a um dia da semana
 - **873 exercícios em português**, com foto, instruções e busca por nome ou músculo
 - **Registro de séries** com carga e repetições, já preenchido com os valores da última vez
+- **Volume do treino** (carga x repetições) ao vivo, no resumo final, comparado com a última vez, e por semana no perfil
 - **Cronômetro** do treino e contador de descanso
 - **Troféu** quando bate o recorde de carga, ou faz mais repetições com ela
 - **Calendário** com os dias treinados

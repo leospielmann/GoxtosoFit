@@ -122,7 +122,15 @@ void main() {
     await tester.tap(find.byTooltip('Marcar série como feita').first);
     await foto('2_treinando');
     expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
-    await tester.pageBack();
+    expect(find.text('500 kg'), findsWidgets); // 10 x 50 kg
+    await tester.drag(find.byType(ListView), const Offset(0, -1500));
+    await esperar();
+    await tester.tap(find.text('Concluir treino'));
+    await esperar();
+    await tester.tap(find.text('Concluir').last); // "marcou 1 de 6 séries"
+    await foto('2b_concluido');
+    expect(find.text('Treino concluído!'), findsOneWidget);
+    await tester.tap(find.text('Fechar'));
     await esperar();
 
     await tester.tap(find.text('Treinos'));

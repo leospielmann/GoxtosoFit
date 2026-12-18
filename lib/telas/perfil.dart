@@ -27,6 +27,7 @@ class _TelaPerfilState extends State<TelaPerfil> {
   late DateTime _mes; // sempre o dia 1
   ResumoMes _resumo = ResumoMes(treinos: 0, segundos: 0);
   Map<String, int> _trofeusPorDia = {};
+  Map<String, double> _volumePorDia = {};
   List<({int id, String nome})> _exercicios = [];
   int? _exercicioId;
   Evolucao _evolucao = Evolucao(unidade: 'kg', pontos: []);
@@ -62,6 +63,7 @@ class _TelaPerfilState extends State<TelaPerfil> {
     final banco = Banco.instancia;
     final resumo = await banco.resumoDoMes(mes, fim);
     final trofeus = await banco.diasTreinados(mes, fim);
+    final volume = await banco.volumePorDia(mes, fim);
     final evolucao = exercicioId == null
         ? Evolucao(unidade: 'kg', pontos: [])
         : await banco.evolucao(exercicioId, mes, fim);
@@ -69,6 +71,7 @@ class _TelaPerfilState extends State<TelaPerfil> {
     setState(() {
       _resumo = resumo;
       _trofeusPorDia = trofeus;
+      _volumePorDia = volume;
       _evolucao = evolucao;
     });
   }
@@ -80,7 +83,9 @@ class _TelaPerfilState extends State<TelaPerfil> {
 
   Future<void> _abrir(Widget tela) async {
     await Navigator.push(
-        context, MaterialPageRoute<void>(builder: (contexto) => tela));
+      context,
+      MaterialPageRoute<void>(builder: (contexto) => tela),
+    );
     await _carregar();
   }
 
@@ -97,9 +102,9 @@ class _TelaPerfilState extends State<TelaPerfil> {
   }
 
   List<PontoGrafico> get _pesos => [
-        for (final m in _medidas)
-          if (m.peso != null) PontoGrafico(DateTime.parse(m.data), m.peso!),
-      ];
+    for (final m in _medidas)
+      if (m.peso != null) PontoGrafico(DateTime.parse(m.data), m.peso!),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -113,9 +118,12 @@ class _TelaPerfilState extends State<TelaPerfil> {
             icon: const Icon(Icons.edit),
             onPressed: _carregando
                 ? null
-                : () => _abrir(TelaEditarPerfil(
-                    perfil: _perfil,
-                    pesoAtual: _pesos.isEmpty ? null : _pesos.last.valor)),
+                : () => _abrir(
+                    TelaEditarPerfil(
+                      perfil: _perfil,
+                      pesoAtual: _pesos.isEmpty ? null : _pesos.last.valor,
+                    ),
+                  ),
           ),
         ],
       ),
@@ -141,9 +149,10 @@ class _TelaPerfilState extends State<TelaPerfil> {
                 Row(
                   children: [
                     IconButton(
-                        tooltip: 'Mês anterior',
-                        onPressed: () => _mudarMes(-1),
-                        icon: const Icon(Icons.chevron_left)),
+                      tooltip: 'Mês anterior',
+                      onPressed: () => _mudarMes(-1),
+                      icon: const Icon(Icons.chevron_left),
+                    ),
                     Expanded(
                       child: Text(
                         '${nomesDosMeses[_mes.month - 1]} ${_mes.year}',
@@ -152,12 +161,14 @@ class _TelaPerfilState extends State<TelaPerfil> {
                       ),
                     ),
                     IconButton(
-                        tooltip: 'Próximo mês',
-                        onPressed: () => _mudarMes(1),
-                        icon: const Icon(Icons.chevron_right)),
+                      tooltip: 'Próximo mês',
+                      onPressed: () => _mudarMes(1),
+                      icon: const Icon(Icons.chevron_right),
+                    ),
                   ],
                 ),
                 _numerosDoMes(),
+                _cartaoVolume(),
                 _cartaoCarga(),
                 _cartaoSemanas(),
               ],
@@ -174,8 +185,10 @@ class _TelaPerfilState extends State<TelaPerfil> {
       return _Cartao(
         titulo: 'Teus dados',
         filhos: [
-          const Text('Coloca teu peso, altura e idade pra ver o IMC, '
-              'a tua meta e quanto falta pra chegar nela.'),
+          const Text(
+            'Coloca teu peso, altura e idade pra ver o IMC, '
+            'a tua meta e quanto falta pra chegar nela.',
+          ),
           const SizedBox(height: 12),
           FilledButton(
             onPressed: () =>
@@ -195,8 +208,10 @@ class _TelaPerfilState extends State<TelaPerfil> {
       titulo: '$idade anos · ${textoNumero(perfil.altura)} cm',
       filhos: [
         Text('${textoNumero(peso)} kg', style: textos.displaySmall),
-        Text('IMC ${textoNumero(avaliacao.imc)}'
-            '${classe == null ? '' : ' · $classe'}'),
+        Text(
+          'IMC ${textoNumero(avaliacao.imc)}'
+          '${classe == null ? '' : ' · $classe'}',
+        ),
         const SizedBox(height: 12),
         Text(textoFaixa(avaliacao)),
         ..._linhasDaMeta(perfil, peso, avaliacao),
@@ -217,24 +232,34 @@ class _TelaPerfilState extends State<TelaPerfil> {
     final comeco = _pesos.first.valor;
     return [
       const Divider(height: 32),
-      Text('Minha meta: ${textoNumero(meta)} kg',
-          style: Theme.of(context).textTheme.titleMedium),
+      Text(
+        'Minha meta: ${textoNumero(meta)} kg',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
       const SizedBox(height: 8),
-      LinearProgressIndicator(
-        value: progressoDaMeta(comeco, peso, meta),
-        minHeight: 8,
-        borderRadius: BorderRadius.circular(4),
-        color: corDestaque,
-        backgroundColor: corFundo,
+      // A barra enche devagar até onde tu está.
+      TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: progressoDaMeta(comeco, peso, meta)),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (contexto, parte, _) => LinearProgressIndicator(
+          value: parte,
+          minHeight: 8,
+          borderRadius: BorderRadius.circular(4),
+          color: corDestaque,
+          backgroundColor: corFundo,
+        ),
       ),
       const SizedBox(height: 8),
       Text(textoMeta(comeco, peso, meta)),
       if (minimo != null && meta < minimo)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text('Atenção: essa meta fica abaixo da faixa adequada pra '
-              'tua altura (${textoNumero(minimo)} kg). Vale conversar com um '
-              'nutricionista ou médico antes.'),
+          child: Text(
+            'Atenção: essa meta fica abaixo da faixa adequada pra '
+            'tua altura (${textoNumero(minimo)} kg). Vale conversar com um '
+            'nutricionista ou médico antes.',
+          ),
         ),
     ];
   }
@@ -246,8 +271,10 @@ class _TelaPerfilState extends State<TelaPerfil> {
       filhos: [
         GraficoLinha(pontos: _pesos, unidade: 'kg', meta: meta),
         if (meta != null)
-          Text('Linha tracejada: meta de ${textoNumero(meta)} kg',
-              style: const TextStyle(color: corTextoFraco, fontSize: 12)),
+          Text(
+            'Linha tracejada: meta de ${textoNumero(meta)} kg',
+            style: const TextStyle(color: corTextoFraco, fontSize: 12),
+          ),
       ],
     );
   }
@@ -266,11 +293,13 @@ class _TelaPerfilState extends State<TelaPerfil> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(dataBonita(medida.data)),
-                subtitle: Text([
-                  if (medida.peso != null) '${textoNumero(medida.peso!)} kg',
-                  for (final m in medida.corpo.entries)
-                    '${nomesDasMedidas[m.key]} ${textoNumero(m.value)} cm',
-                ].join(' · ')),
+                subtitle: Text(
+                  [
+                    if (medida.peso != null) '${textoNumero(medida.peso!)} kg',
+                    for (final m in medida.corpo.entries)
+                      '${nomesDasMedidas[m.key]} ${textoNumero(m.value)} cm',
+                  ].join(' · '),
+                ),
                 trailing: IconButton(
                   tooltip: 'Apagar',
                   icon: const Icon(Icons.delete_outline),
@@ -320,6 +349,7 @@ class _TelaPerfilState extends State<TelaPerfil> {
       children: [
         _Numero(valor: '${_resumo.treinos}', nome: 'Treinos'),
         _Numero(valor: textoDuracao(_resumo.segundos), nome: 'Tempo'),
+        _Numero(valor: textoVolumeCurto(_resumo.volume), nome: 'Volume'),
         _Numero(valor: '$trofeus', nome: 'Troféus'),
       ],
     );
@@ -341,8 +371,9 @@ class _TelaPerfilState extends State<TelaPerfil> {
             items: [
               for (final e in _exercicios)
                 DropdownMenuItem(
-                    value: e.id,
-                    child: Text(e.nome, overflow: TextOverflow.ellipsis)),
+                  value: e.id,
+                  child: Text(e.nome, overflow: TextOverflow.ellipsis),
+                ),
             ],
             onChanged: (id) {
               setState(() => _exercicioId = id);
@@ -359,32 +390,68 @@ class _TelaPerfilState extends State<TelaPerfil> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             GraficoLinha(
-                key: ValueKey('$_exercicioId $_mes'),
-                pontos: pontos,
-                unidade: unidade),
+              key: ValueKey('$_exercicioId $_mes'),
+              pontos: pontos,
+              unidade: unidade,
+            ),
           ],
         ],
       ],
     );
   }
 
-  Widget _cartaoSemanas() {
+  /// Soma um valor por dia em blocos de 7 dias: "1 a 7", "8 a 14"...
+  ({List<String> nomes, List<double> valores}) _porSemana(
+    Map<String, num> porDia,
+  ) {
     final ultimoDia = DateTime(_mes.year, _mes.month + 1, 0).day;
     final nomes = <String>[];
-    final valores = <int>[];
+    final valores = <double>[];
     for (var dia = 1; dia <= ultimoDia; dia += 7) {
       final fim = min(dia + 6, ultimoDia);
       nomes.add(dia == fim ? '$dia' : '$dia a $fim');
-      var total = 0;
+      var total = 0.0;
       for (var d = dia; d <= fim; d++) {
         final data = dataParaTexto(DateTime(_mes.year, _mes.month, d));
-        total += _trofeusPorDia[data] ?? 0;
+        total += porDia[data] ?? 0;
       }
       valores.add(total);
     }
+    return (nomes: nomes, valores: valores);
+  }
+
+  Widget _cartaoVolume() {
+    final semanas = _porSemana(_volumePorDia);
+    return _Cartao(
+      titulo: 'Volume por semana',
+      filhos: [
+        Text(
+          'Volume = carga x repetições de todas as séries. '
+          'No mês: ${textoVolume(_resumo.volume)}.',
+          style: const TextStyle(color: corTextoFraco, fontSize: 12),
+        ),
+        const SizedBox(height: 12),
+        GraficoBarras(
+          key: ValueKey('volume $_mes'),
+          nomes: semanas.nomes,
+          valores: semanas.valores,
+          formatar: textoVolumeCurto,
+        ),
+      ],
+    );
+  }
+
+  Widget _cartaoSemanas() {
+    final semanas = _porSemana(_trofeusPorDia);
     return _Cartao(
       titulo: 'Troféus por semana',
-      filhos: [GraficoBarras(nomes: nomes, valores: valores)],
+      filhos: [
+        GraficoBarras(
+          key: ValueKey('trofeus $_mes'),
+          nomes: semanas.nomes,
+          valores: semanas.valores,
+        ),
+      ],
     );
   }
 }
@@ -429,8 +496,10 @@ class _Numero extends StatelessWidget {
           child: Column(
             children: [
               FittedBox(
-                child: Text(valor,
-                    style: Theme.of(context).textTheme.titleLarge),
+                child: Text(
+                  valor,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
               ),
               Text(nome, style: const TextStyle(color: corTextoFraco)),
             ],

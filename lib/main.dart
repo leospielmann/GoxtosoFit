@@ -44,26 +44,51 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
 
   @override
   Widget build(BuildContext context) {
-    const telas = [
-      TelaHoje(),
-      TelaTreinos(),
-      TelaCalendario(),
-      TelaPerfil(),
-    ];
+    const telas = [TelaHoje(), TelaTreinos(), TelaCalendario(), TelaPerfil()];
 
     return Scaffold(
-      body: telas[_aba],
+      // AnimatedSwitcher: quando troca de aba, a tela velha some e a nova
+      // aparece subindo de leve, em vez de trocar de uma vez.
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 280),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (tela, animacao) => FadeTransition(
+          opacity: animacao,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, 0.03),
+              end: Offset.zero,
+            ).animate(animacao),
+            child: tela,
+          ),
+        ),
+        child: KeyedSubtree(key: ValueKey(_aba), child: telas[_aba]),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _aba,
         // setState avisa o Flutter: "mudou, desenha de novo".
         onDestinationSelected: (nova) => setState(() => _aba = nova),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.today), label: 'Hoje'),
           NavigationDestination(
-              icon: Icon(Icons.fitness_center), label: 'Treinos'),
+            icon: Icon(Icons.today_outlined),
+            selectedIcon: Icon(Icons.today),
+            label: 'Hoje',
+          ),
           NavigationDestination(
-              icon: Icon(Icons.calendar_month), label: 'Calendário'),
-          NavigationDestination(icon: Icon(Icons.person), label: 'Perfil'),
+            icon: Icon(Icons.fitness_center),
+            label: 'Treinos',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month),
+            label: 'Calendário',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Perfil',
+          ),
         ],
       ),
     );

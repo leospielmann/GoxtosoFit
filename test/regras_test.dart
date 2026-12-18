@@ -97,4 +97,24 @@ void main() {
     expect(textoDiferenca(-3, 'cm'), '-3 cm');
     expect(textoDiferenca(0, 'kg'), 'igual');
   });
+
+  test('volume: carga x repetições somando as séries', () {
+    expect(volumeDasSeries([s(10, 40), s(10, 40), s(8, 42.5)]), 1140);
+    expect(volumeDasSeries([s(15, 0)]), 0); // só peso do corpo
+    expect(textoVolume(1140), '1.140 kg');
+    expect(textoVolume(850), '850 kg');
+    expect(textoVolume(1234567), '1.234.567 kg');
+    expect(textoVolumeCurto(850), '850');
+    expect(textoVolumeCurto(4320), '4,3 mil');
+    expect(textoVolumeCurto(12450), '12 mil');
+  });
+
+  test('volume: comparação com a última vez', () {
+    expect(textoComparacaoVolume(0, 1000), isNull);
+    expect(textoComparacaoVolume(4000, 4320),
+        '+320 kg (+8%) a mais que a última vez');
+    expect(textoComparacaoVolume(4000, 3000),
+        '-1.000 kg (-25%) a menos que a última vez');
+    expect(textoComparacaoVolume(4000, 4000.2), 'Mesmo volume da última vez');
+  });
 }

@@ -20,13 +20,13 @@ class Exercicio {
   });
 
   factory Exercicio.doBanco(Map<String, Object?> linha) => Exercicio(
-        id: linha['id'] as int,
-        codigo: linha['codigo'] as String?,
-        nome: linha['nome'] as String,
-        musculo: linha['musculo'] as String,
-        equipamento: linha['equipamento'] as String,
-        instrucoes: linha['instrucoes'] as String,
-      );
+    id: linha['id'] as int,
+    codigo: linha['codigo'] as String?,
+    nome: linha['nome'] as String,
+    musculo: linha['musculo'] as String,
+    equipamento: linha['equipamento'] as String,
+    instrucoes: linha['instrucoes'] as String,
+  );
 
   /// Cada exercício tem duas fotos: 0 = início, 1 = fim do movimento.
   String? foto(int numero) =>
@@ -48,11 +48,11 @@ class Treino {
   });
 
   factory Treino.doBanco(Map<String, Object?> linha) => Treino(
-        id: linha['id'] as int,
-        nome: linha['nome'] as String,
-        diaSemana: linha['dia_semana'] as int?,
-        totalExercicios: (linha['total'] as int?) ?? 0,
-      );
+    id: linha['id'] as int,
+    nome: linha['nome'] as String,
+    diaSemana: linha['dia_semana'] as int?,
+    totalExercicios: (linha['total'] as int?) ?? 0,
+  );
 }
 
 /// Um exercício dentro de uma ficha, com a meta de séries e repetições.
@@ -81,10 +81,10 @@ class Serie {
   Serie({required this.numero, required this.repeticoes, required this.carga});
 
   factory Serie.doBanco(Map<String, Object?> linha) => Serie(
-        numero: linha['numero'] as int,
-        repeticoes: linha['repeticoes'] as int,
-        carga: (linha['carga'] as num).toDouble(),
-      );
+    numero: linha['numero'] as int,
+    repeticoes: linha['repeticoes'] as int,
+    carga: (linha['carga'] as num).toDouble(),
+  );
 }
 
 /// Um dia de treino: a ficha que tu abriu naquela data.
@@ -106,15 +106,15 @@ class Sessao {
   });
 
   factory Sessao.doBanco(Map<String, Object?> linha) => Sessao(
-        id: linha['id'] as int,
-        treinoId: linha['treino_id'] as int?,
-        nomeTreino: linha['nome_treino'] as String,
-        data: linha['data'] as String,
-        inicio: linha['inicio'] == null
-            ? null
-            : DateTime.fromMillisecondsSinceEpoch(linha['inicio'] as int),
-        duracao: linha['duracao'] as int?,
-      );
+    id: linha['id'] as int,
+    treinoId: linha['treino_id'] as int?,
+    nomeTreino: linha['nome_treino'] as String,
+    data: linha['data'] as String,
+    inicio: linha['inicio'] == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(linha['inicio'] as int),
+    duracao: linha['duracao'] as int?,
+  );
 }
 
 /// O que melhorou (resultado da regra do troféu).
@@ -166,8 +166,11 @@ class Perfil {
   final double altura; // em centímetros
   final double? pesoMeta;
 
-  Perfil(
-      {required this.nascimento, required this.altura, required this.pesoMeta});
+  Perfil({
+    required this.nascimento,
+    required this.altura,
+    required this.pesoMeta,
+  });
 }
 
 /// As medidas que existem: nome da coluna no banco -> nome na tela.
@@ -189,13 +192,13 @@ class Medida {
   Medida({required this.data, required this.peso, required this.corpo});
 
   factory Medida.doBanco(Map<String, Object?> linha) => Medida(
-        data: linha['data'] as String,
-        peso: (linha['peso'] as num?)?.toDouble(),
-        corpo: {
-          for (final chave in nomesDasMedidas.keys)
-            if (linha[chave] != null) chave: (linha[chave] as num).toDouble(),
-        },
-      );
+    data: linha['data'] as String,
+    peso: (linha['peso'] as num?)?.toDouble(),
+    corpo: {
+      for (final chave in nomesDasMedidas.keys)
+        if (linha[chave] != null) chave: (linha[chave] as num).toDouble(),
+    },
+  );
 }
 
 /// Um pontinho do gráfico.
@@ -217,8 +220,9 @@ class Evolucao {
 class ResumoMes {
   final int treinos;
   final int segundos;
+  final double volume; // kg levantados no mês (carga x repetições)
 
-  ResumoMes({required this.treinos, required this.segundos});
+  ResumoMes({required this.treinos, required this.segundos, this.volume = 0});
 }
 
 /// Resultado da conta do IMC. Os campos ficam null quando a faixa de adulto

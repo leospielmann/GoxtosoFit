@@ -26,8 +26,25 @@ class GraficoLinha extends StatefulWidget {
   State<GraficoLinha> createState() => _GraficoLinhaState();
 }
 
-class _GraficoLinhaState extends State<GraficoLinha> {
+class _GraficoLinhaState extends State<GraficoLinha>
+    with SingleTickerProviderStateMixin {
   int? _tocado;
+
+  // A linha "se desenha" da esquerda pra direita quando aparece.
+  late final AnimationController _desenhar = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..forward();
+  late final Animation<double> _curva = CurvedAnimation(
+    parent: _desenhar,
+    curve: Curves.easeOutCubic,
+  );
+
+  @override
+  void dispose() {
+    _desenhar.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(GraficoLinha antigo) {
@@ -53,7 +70,8 @@ class _GraficoLinhaState extends State<GraficoLinha> {
     if (pontos.isEmpty) return const SizedBox.shrink();
     final escolhido = min(_tocado ?? pontos.length - 1, pontos.length - 1);
     final ponto = pontos[escolhido];
-    final texto = '${dataBonita(dataParaTexto(ponto.data))}: '
+    final texto =
+        '${dataBonita(dataParaTexto(ponto.data))}: '
         '${textoNumero(ponto.valor)} ${widget.unidade}';
 
     return Column(
@@ -69,9 +87,17 @@ class _GraficoLinhaState extends State<GraficoLinha> {
               onTapDown: (toque) => _tocar(toque.localPosition, tamanho),
               onHorizontalDragUpdate: (toque) =>
                   _tocar(toque.localPosition, tamanho),
-              child: CustomPaint(
-                size: tamanho,
-                painter: _DesenhoLinha(pontos, widget.meta, escolhido),
+              child: AnimatedBuilder(
+                animation: _curva,
+                builder: (contexto, _) => CustomPaint(
+                  size: tamanho,
+                  painter: _DesenhoLinha(
+                    pontos,
+                    widget.meta,
+                    escolhido,
+                    _curva.value,
+                  ),
+                ),
               ),
             );
           },
@@ -82,7 +108,7 @@ class _GraficoLinhaState extends State<GraficoLinha> {
 }
 
 class _DesenhoLinha extends CustomPainter {
-  _DesenhoLinha(this.pontos, this.meta, this.escolhido) {
+  _DesenhoLinha(this.pontos, this.meta, this.escolhido, [this.parte = 1]) {
     final valores = [for (final p in pontos) p.valor];
     if (meta != null) valores.add(meta!);
     final menor = valores.reduce(min);
@@ -99,6 +125,7 @@ class _DesenhoLinha extends CustomPainter {
   final List<PontoGrafico> pontos;
   final double? meta;
   final int escolhido;
+  final double parte; // de 0 a 1: quanto da linha já foi desenhado
   late final double _passo;
   late double _base;
   late double _topo;
@@ -142,7 +169,10 @@ class _DesenhoLinha extends CustomPainter {
       final valor = _base + i * _passo;
       final y = _altura(valor, size);
       canvas.drawLine(
-          Offset(_esquerda, y), Offset(size.width - _direita, y), grade);
+        Offset(_esquerda, y),
+        Offset(size.width - _direita, y),
+        grade,
+      );
       _escrever(canvas, textoNumero(valor), Offset(_esquerda - 8, y - 8), 1);
     }
 
@@ -166,8 +196,40 @@ class _DesenhoLinha extends CustomPainter {
         caminho.lineTo(p.dx, p.dy);
       }
     }
+    // Desenha só o pedaço da linha que já "chegou".
+    final desenhado = Path();
+    var ateX = lugar(0, size).dx; // até onde a linha já foi
+    for (final trecho in caminho.computeMetrics()) {
+      final comprimento = trecho.length * parte;
+      desenhado.addPath(trecho.extractPath(0, comprimento), Offset.zero);
+      ateX = trecho.getTangentForOffset(comprimento)?.position.dx ?? ateX;
+    }
+
+    // Uma sombra azul bem fraquinha embaixo da linha.
+    if (pontos.length > 1) {
+      final area = Path.from(desenhado)
+        ..lineTo(
+          min(lugar(pontos.length - 1, size).dx, ateX),
+          size.height - _baixo,
+        )
+        ..lineTo(lugar(0, size).dx, size.height - _baixo)
+        ..close();
+      canvas.drawPath(
+        area,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              corDestaque.withValues(alpha: 0.25),
+              corDestaque.withValues(alpha: 0),
+            ],
+          ).createShader(Offset.zero & size),
+      );
+    }
+
     canvas.drawPath(
-      caminho,
+      desenhado,
       Paint()
         ..color = corDestaque
         ..style = PaintingStyle.stroke
@@ -176,10 +238,14 @@ class _DesenhoLinha extends CustomPainter {
     );
 
     for (var i = 0; i < pontos.length; i++) {
+      if (lugar(i, size).dx > ateX + 0.5) continue; // ainda não chegou ali
       final raio = i == escolhido ? 6.0 : 4.0;
       canvas.drawCircle(lugar(i, size), raio + 2, Paint()..color = corCartao);
-      canvas.drawCircle(lugar(i, size), raio,
-          Paint()..color = i == escolhido ? corTexto : corDestaque);
+      canvas.drawCircle(
+        lugar(i, size),
+        raio,
+        Paint()..color = i == escolhido ? corTexto : corDestaque,
+      );
     }
 
     // Datas do começo e do fim
@@ -188,8 +254,7 @@ class _DesenhoLinha extends CustomPainter {
       _escrever(canvas, _dia(pontos.first), Offset(lugar(0, size).dx, y), 0.5);
     } else {
       _escrever(canvas, _dia(pontos.first), Offset(_esquerda, y), 0);
-      _escrever(
-          canvas, _dia(pontos.last), Offset(size.width - _direita, y), 1);
+      _escrever(canvas, _dia(pontos.last), Offset(size.width - _direita, y), 1);
     }
   }
 
@@ -202,7 +267,10 @@ class _DesenhoLinha extends CustomPainter {
       text: TextSpan(
         text: texto,
         style: const TextStyle(
-            color: corTextoFraco, fontSize: 12, fontFamily: 'Roboto'),
+          color: corTextoFraco,
+          fontSize: 12,
+          fontFamily: 'Roboto',
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -214,15 +282,23 @@ class _DesenhoLinha extends CustomPainter {
 }
 
 /// Uma barra por semana do mês, com o número em cima.
+/// As barras crescem de baixo pra cima quando o gráfico aparece.
 class GraficoBarras extends StatelessWidget {
-  const GraficoBarras({super.key, required this.nomes, required this.valores});
+  const GraficoBarras({
+    super.key,
+    required this.nomes,
+    required this.valores,
+    this.formatar,
+  });
 
   final List<String> nomes;
-  final List<int> valores;
+  final List<double> valores;
+  final String Function(double)? formatar; // como escrever o número
 
   @override
   Widget build(BuildContext context) {
-    final maior = valores.fold<int>(0, max);
+    final maior = valores.fold<double>(0, max);
+    final escrever = formatar ?? (double v) => '${v.round()}';
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -231,21 +307,37 @@ class GraficoBarras extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('${valores[i]}'),
+                FittedBox(child: Text(escrever(valores[i]))),
                 const SizedBox(height: 4),
-                Container(
-                  width: 24,
-                  height: maior == 0 ? 0 : 100 * valores[i] / maior,
-                  decoration: const BoxDecoration(
-                    color: corDestaque,
-                    borderRadius:
-                        BorderRadius.vertical(top: Radius.circular(4)),
+                // Cada barra começa um tiquinho depois da anterior.
+                TweenAnimationBuilder<double>(
+                  tween: Tween(
+                    begin: 0,
+                    end: maior == 0 ? 0 : 100 * valores[i] / maior,
+                  ),
+                  duration: Duration(milliseconds: 600 + i * 90),
+                  curve: Curves.easeOutCubic,
+                  builder: (contexto, altura, _) => Container(
+                    width: 24,
+                    height: altura,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [corDestaque, corPrincipal],
+                      ),
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(6),
+                      ),
+                    ),
                   ),
                 ),
                 Container(height: 1, color: corLinha),
                 const SizedBox(height: 6),
-                Text(nomes[i],
-                    style: const TextStyle(color: corTextoFraco, fontSize: 12)),
+                Text(
+                  nomes[i],
+                  style: const TextStyle(color: corTextoFraco, fontSize: 12),
+                ),
               ],
             ),
           ),
